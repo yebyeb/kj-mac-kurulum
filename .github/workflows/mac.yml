@@ -21,9 +21,7 @@ jobs:
           PW: ${{ secrets.VNC_PW }}
           ENCPUB: ${{ secrets.ENC_PUB }}
         run: |
-          sudo dscl . -passwd /Users/runner "$PW" && echo "kullanici parolasi ayarlandi"
-          security delete-keychain ~/Library/Keychains/login.keychain-db 2>/dev/null || true
-          security create-keychain -p "$PW" login.keychain && security default-keychain -s login.keychain && security login-keychain -s login.keychain && security unlock-keychain -p "$PW" login.keychain && security set-keychain-settings login.keychain && echo "anahtar zinciri yeni"
+          sudo sysadminctl -addUser kj -fullName kj -password "$PW" -admin 2>&1 | tail -1; id kj && echo "kj kullanicisi hazir"
           K=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
           t(){ perl -e 'alarm shift; exec @ARGV' 60 "$@" || echo "zaman/hata: $*" | cut -c1-80; }
           printf '%s' "$PW" | perl -we 'BEGIN { @k = unpack "C*", pack "H*", "1734516E8BA8C5E2FF1C39567390ADCA"}; $_ = <>; chomp; s/^(.{8}).*/$1/; @p = unpack "C*", $_; foreach (@k) { printf "%02X", $_ ^ (shift @p || 0) }; print "\n"' | sudo tee /Library/Preferences/com.apple.VNCSettings.txt >/dev/null
