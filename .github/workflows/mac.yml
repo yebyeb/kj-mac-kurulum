@@ -50,6 +50,26 @@ jobs:
           printf "%s" "$ENCPUB" > /tmp/p.pem
           echo "ADRES_SIFRELI:"; printf '%s' "$U" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
           open -a "$(xcode-select -p | sed 's|/Contents/Developer$||')" ~/kittyjelly/ios/App/App.xcodeproj
+      - name: AnyDesk
+        env:
+          PW: ${{ secrets.VNC_PW }}
+          ENCPUB: ${{ secrets.ENC_PUB }}
+        run: |
+          curl -fsSL -o /tmp/ad.dmg https://download.anydesk.com/anydesk.dmg
+          hdiutil attach -nobrowse -quiet /tmp/ad.dmg -mountpoint /tmp/adm && sudo cp -R /tmp/adm/AnyDesk.app /Applications/ && hdiutil detach -quiet /tmp/adm
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          req=$(codesign -d -r- /Applications/AnyDesk.app 2>&1 | sed -n 's/^designated => //p'); echo "anydesk req: $req"
+          echo "$req" | csreq -r- -b /tmp/ad.bin && hex=$(xxd -p /tmp/ad.bin | tr -d '\n')
+          for svc in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility kTCCServiceListenEvent; do
+            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags,last_modified) VALUES('$svc','com.philandro.anydesk',0,2,4,1,X'$hex',0,1700000000);" || echo "tcc hata $svc"
+          done
+          open -a /Applications/AnyDesk.app; sleep 20
+          A=/Applications/AnyDesk.app/Contents/MacOS/AnyDesk
+          echo "$PW" | sudo $A --set-password 2>&1 | tail -2 || true
+          for i in $(seq 1 20); do ID=$($A --get-id 2>/dev/null | tr -dc 0-9); [ -n "$ID" ] && break; sleep 3; done
+          $A --get-status 2>&1 | tail -1
+          printf "%s" "$ENCPUB" > /tmp/p.pem
+          echo "ANYDESK_SIFRELI:"; printf '%s' "$ID" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
       - name: Bekle
         run: |
           for i in $(seq 1 120); do
