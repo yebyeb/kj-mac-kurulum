@@ -89,5 +89,5 @@ jobs:
               echo "YENI_ADRES_SIFRELI:"; printf '%s' "$U" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
             fi
             grep -i -E "error|ERR" /tmp/cf.log | tail -2 | cut -c1-160
-            log show --last 35s --style compact --predicate '(process == "screensharingd" OR process == "ScreensharingAgent" OR (process == "tccd" AND eventMessage CONTAINS[c] "screensharing"))' 2>/dev/null | grep -v -e "^Timestamp" -e CoreAnalytics -e cursor -e HIDAnalytics -e launchservices -e xpc: | cut -c12-240 | tail -60
+            log show --last 35s --style compact --predicate 'process == "akd" OR process == "AuthKitUIService" OR process == "adid" OR process == "Xcode" AND eventMessage CONTAINS[c] "auth"' 2>/dev/null | grep -i -E "error|fail|denied|code|status|anisette|provision|-[0-9]{4,5}" | grep -v -i -e analytics -e "<private>$" | cut -c12-260 | tail -40
           done
