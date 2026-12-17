@@ -2,7 +2,7 @@ name: mac-kurulum
 on: workflow_dispatch
 jobs:
   mac:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
       - name: Depo
@@ -48,7 +48,7 @@ jobs:
           t sudo $K -activate >/dev/null
           sudo launchctl kickstart -k system/com.apple.screensharing 2>/dev/null || true
           sleep 5; nc -z localhost 5900 && echo "VNC 5900 acik" || echo "VNC kapali"
-          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-amd64.tgz | tar xz -C /tmp && ls -la /tmp/cloudflared
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-arm64.tgz | tar xz -C /tmp && ls -la /tmp/cloudflared
           nohup /tmp/cloudflared tunnel --no-autoupdate --url tcp://localhost:5900 > /tmp/cf.log 2>&1 &
           for i in $(seq 1 60); do U=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1); [ -n "$U" ] && break; sleep 2; done
           printf "%s" "$ENCPUB" > /tmp/p.pem
@@ -59,7 +59,7 @@ jobs:
           PW: ${{ secrets.VNC_PW }}
           ENCPUB: ${{ secrets.ENC_PUB }}
         run: |
-          curl -fsSL -o /tmp/rd.dmg https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.dmg
+          curl -fsSL -o /tmp/rd.dmg https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-aarch64.dmg
           hdiutil attach -nobrowse -quiet /tmp/rd.dmg -mountpoint /tmp/rdm && sudo cp -R /tmp/rdm/RustDesk.app /Applications/ && hdiutil detach -quiet /tmp/rdm
           DB="/Library/Application Support/com.apple.TCC/TCC.db"
           req=$(codesign -d -r- /Applications/RustDesk.app 2>&1 | sed -n 's/^designated => //p'); echo "req: $req"
