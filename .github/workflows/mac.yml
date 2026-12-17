@@ -54,6 +54,30 @@ jobs:
           printf "%s" "$ENCPUB" > /tmp/p.pem
           echo "ADRES_SIFRELI:"; printf '%s' "$U" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
           open -a "$(xcode-select -p | sed 's|/Contents/Developer$||')" ~/kittyjelly/ios/App/App.xcodeproj
+      - name: RustDesk
+        env:
+          PW: ${{ secrets.VNC_PW }}
+          ENCPUB: ${{ secrets.ENC_PUB }}
+        run: |
+          curl -fsSL -o /tmp/rd.dmg https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.dmg
+          hdiutil attach -nobrowse -quiet /tmp/rd.dmg -mountpoint /tmp/rdm && sudo cp -R /tmp/rdm/RustDesk.app /Applications/ && hdiutil detach -quiet /tmp/rdm
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          req=$(codesign -d -r- /Applications/RustDesk.app 2>&1 | sed -n 's/^designated => //p'); echo "req: $req"
+          bid=$(defaults read /Applications/RustDesk.app/Contents/Info.plist CFBundleIdentifier); echo "bid: $bid"
+          echo "$req" | csreq -r- -b /tmp/rd.bin && hex=$(xxd -p /tmp/rd.bin | tr -d '\n')
+          for svc in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility kTCCServiceListenEvent; do
+            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags,last_modified) VALUES('$svc','$bid',0,2,4,1,X'$hex',0,1700000000);" || echo "tcc hata $svc"
+          done
+          R=/Applications/RustDesk.app/Contents/MacOS/RustDesk
+          sudo $R --install-service 2>&1 | tail -2 || true
+          open -a /Applications/RustDesk.app; sleep 15
+          sudo $R --password "$PW" 2>&1 | tail -2 || true
+          $R --password "$PW" 2>&1 | tail -2 || true
+          for i in $(seq 1 20); do ID=$($R --get-id 2>/dev/null | tr -dc 0-9); [ -n "$ID" ] && break; sleep 3; done
+          [ -z "$ID" ] && ID=$(sudo $R --get-id 2>/dev/null | tr -dc 0-9)
+          echo "id uzunluk ${#ID}"
+          printf "%s" "$ENCPUB" > /tmp/p.pem
+          echo "RUSTDESK_SIFRELI:"; printf '%s' "$ID" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
       - name: Bekle
         run: |
           for i in $(seq 1 120); do
