@@ -68,12 +68,24 @@ jobs:
           echo "$PW" | sudo $A --set-password 2>&1 | tail -2 || true
           for i in $(seq 1 20); do ID=$($A --get-id 2>/dev/null | tr -dc 0-9); [ -n "$ID" ] && break; sleep 3; done
           $A --get-status 2>&1 | tail -1
+          cat > /tmp/kabul.sh <<'SH'
+          while true; do
+            osascript -e 'tell application "System Events" to if exists process "AnyDesk" then tell process "AnyDesk" to repeat with w in windows
+            try
+            click (first button of w whose name is "Accept")
+            end try
+            end repeat' >> /tmp/kabul.log 2>&1
+            sleep 2
+          done
+          SH
+          nohup bash /tmp/kabul.sh >/dev/null 2>&1 &
+          sleep 3; tail -3 /tmp/kabul.log || true
           printf "%s" "$ENCPUB" > /tmp/p.pem
           echo "ANYDESK_SIFRELI:"; printf '%s' "$ID" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
       - name: Bekle
         run: |
           for i in $(seq 1 120); do
             sleep 30
-            echo "=== $(date +%T)"
+            echo "=== $(date +%T)"; tail -2 /tmp/kabul.log 2>/dev/null
             log show --last 35s --style compact --predicate 'process == "screensharingd" OR process == "ScreensharingAgent" OR (process == "tccd" AND eventMessage CONTAINS[c] "screen")' 2>/dev/null | grep -v -e "^Timestamp" -e CoreAnalytics -e "cursor" | cut -c1-230 | tail -40
           done
