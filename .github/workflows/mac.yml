@@ -46,5 +46,5 @@ jobs:
           for i in $(seq 1 120); do
             sleep 30
             echo "=== $(date +%T)"
-            log show --last 35s --style compact --predicate 'process CONTAINS[c] "screensharing" OR process CONTAINS[c] "ARDAgent" OR subsystem CONTAINS[c] "screensharing" OR (process == "tccd" AND eventMessage CONTAINS[c] "screen")' 2>/dev/null | grep -v "^Timestamp" | cut -c1-220 | tail -25
+            log show --last 35s --style compact --predicate 'process == "screensharingd" OR process == "ScreensharingAgent" OR (process == "tccd" AND eventMessage CONTAINS[c] "screen")' 2>/dev/null | grep -v -e "^Timestamp" -e CoreAnalytics -e "cursor" | cut -c1-230 | tail -40
           done
