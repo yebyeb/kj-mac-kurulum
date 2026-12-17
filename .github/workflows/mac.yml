@@ -1,0 +1,32 @@
+name: mac-kurulum
+on: workflow_dispatch
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    steps:
+      - name: Depo
+        env:
+          DK: ${{ secrets.KJ_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh && printf '%s\n' "$DK" > ~/.ssh/kj && chmod 600 ~/.ssh/kj
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/kj -o StrictHostKeyChecking=accept-new" git clone -q git@github.com:yebyeb/kittyjelly.git ~/kittyjelly
+          rm ~/.ssh/kj
+          ls /Applications | grep -i xcode
+          X=$(ls -d /Applications/Xcode_16.4*.app 2>/dev/null | head -1); [ -n "$X" ] && sudo xcode-select -s "$X"; xcode-select -p
+          cd ~/kittyjelly && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && CI_PRIMARY_REPOSITORY_PATH=$PWD ios/App/ci_scripts/ci_post_clone.sh
+          system_profiler SPHardwareDataType | grep -E 'Model|Serial'
+      - name: Ekran paylasimi
+        env:
+          PW: ${{ secrets.VNC_PW }}
+          ENCPUB: ${{ secrets.ENC_PUB }}
+        run: |
+          sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -clientopts -setvnclegacy -vnclegacy yes -clientopts -setvncpw -vncpw "$PW" -restart -agent -privs -all >/dev/null
+          brew install cloudflared >/dev/null 2>&1 || true
+          nohup cloudflared tunnel --no-autoupdate --url tcp://localhost:5900 > /tmp/cf.log 2>&1 &
+          for i in $(seq 1 60); do U=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1); [ -n "$U" ] && break; sleep 2; done
+          printf "%s" "$ENCPUB" > /tmp/p.pem
+          echo "ADRES_SIFRELI:"; printf '%s' "$U" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
+          open -a "$(xcode-select -p | sed 's|/Contents/Developer$||')" ~/kittyjelly/ios/App/App.xcodeproj
+      - name: Bekle
+        run: for i in $(seq 1 360); do [ -f ~/bitti ] && exit 0; sleep 10; done
