@@ -70,11 +70,17 @@ jobs:
           $A --get-status 2>&1 | tail -1
           cat > /tmp/kabul.sh <<'SH'
           while true; do
-            osascript -e 'tell application "System Events" to if exists process "AnyDesk" then tell process "AnyDesk" to repeat with w in windows
-            try
-            click (first button of w whose name is "Accept")
-            end try
-            end repeat' >> /tmp/kabul.log 2>&1
+            osascript -e 'tell application "System Events" to tell process "AnyDesk"
+              set out to ""
+              repeat with w in windows
+                set out to out & "[" & (name of w as text) & "] "
+                repeat with b in (buttons of w)
+                  set out to out & (name of b as text) & "|"
+                  if (name of b as text) is in {"Accept", "Kabul et", "Allow", "Accept & Allow"} then click b
+                end repeat
+              end repeat
+              return out
+            end tell' > /tmp/kabul.son 2>&1
             sleep 2
           done
           SH
@@ -86,6 +92,6 @@ jobs:
         run: |
           for i in $(seq 1 120); do
             sleep 30
-            echo "=== $(date +%T)"; tail -2 /tmp/kabul.log 2>/dev/null
+            echo "=== $(date +%T)"; cat /tmp/kabul.son 2>/dev/null
             log show --last 35s --style compact --predicate 'process == "screensharingd" OR process == "ScreensharingAgent" OR (process == "tccd" AND eventMessage CONTAINS[c] "screen")' 2>/dev/null | grep -v -e "^Timestamp" -e CoreAnalytics -e "cursor" | cut -c1-230 | tail -40
           done
