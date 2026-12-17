@@ -22,6 +22,10 @@ jobs:
           ENCPUB: ${{ secrets.ENC_PUB }}
         run: |
           sudo sysadminctl -addUser kj -fullName kj -password "$PW" -admin 2>&1 | tail -1; id kj && echo "kj kullanicisi hazir"
+          sudo mdutil -i off -a >/dev/null 2>&1 || true
+          sudo pmset -a displaysleep 0 sleep 0 disablesleep 1 2>/dev/null || true
+          defaults -currentHost write com.apple.screensaver idleTime 0 || true
+          nohup caffeinate -u -d -i -t 21600 >/dev/null 2>&1 &
           K=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
           t(){ perl -e 'alarm shift; exec @ARGV' 60 "$@" || echo "zaman/hata: $*" | cut -c1-80; }
           printf '%s' "$PW" | perl -we 'BEGIN { @k = unpack "C*", pack "H*", "1734516E8BA8C5E2FF1C39567390ADCA"}; $_ = <>; chomp; s/^(.{8}).*/$1/; @p = unpack "C*", $_; foreach (@k) { printf "%02X", $_ ^ (shift @p || 0) }; print "\n"' | sudo tee /Library/Preferences/com.apple.VNCSettings.txt >/dev/null
