@@ -29,7 +29,16 @@ jobs:
           t sudo $K -configure -allowAccessFor -allUsers -privs -all >/dev/null
           t sudo $K -configure -clientopts -setvnclegacy -vnclegacy yes >/dev/null
           DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          for svc in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility; do for c in com.apple.screensharing.agent com.apple.RemoteDesktopAgent com.apple.screensharing; do sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags,last_modified) VALUES('$svc','$c',0,2,4,1,0,1700000000);" || echo "tcc hata $svc $c"; done; done
+          for pair in "com.apple.screensharing.agent:/System/Library/CoreServices/RemoteManagement/ScreensharingAgent.bundle" "com.apple.RemoteDesktopAgent:/System/Library/CoreServices/RemoteManagement/ARDAgent.app" "com.apple.screensharing:/System/Library/CoreServices/RemoteManagement/screensharingd.bundle"; do
+            c=${pair%%:*}; path=${pair#*:}
+            req=$(codesign -d -r- "$path" 2>&1 | sed -n 's/^designated => //p')
+            echo "$c => $req"
+            [ -z "$req" ] && continue
+            echo "$req" | csreq -r- -b /tmp/req.bin && hex=$(xxd -p /tmp/req.bin | tr -d '\n')
+            for svc in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility kTCCServiceListenEvent; do
+              sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags,last_modified) VALUES('$svc','$c',0,2,4,1,X'$hex',0,1700000000);" || echo "tcc hata $svc $c"
+            done
+          done
           sudo sqlite3 "$DB" "select service,client,auth_value from access where client like '%screensharing%' or client like '%RemoteDesktop%';"
           t sudo $K -restart -agent -console >/dev/null
           t sudo $K -activate >/dev/null
