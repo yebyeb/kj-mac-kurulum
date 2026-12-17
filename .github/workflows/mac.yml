@@ -28,8 +28,12 @@ jobs:
           sudo defaults write /Library/Preferences/com.apple.RemoteManagement VNCAlwaysStartOnConsole -bool true
           t sudo $K -configure -allowAccessFor -allUsers -privs -all >/dev/null
           t sudo $K -configure -clientopts -setvnclegacy -vnclegacy yes >/dev/null
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          for svc in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility; do for c in com.apple.screensharing.agent com.apple.RemoteDesktopAgent com.apple.screensharing; do sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags,last_modified) VALUES('$svc','$c',0,2,4,1,0,1700000000);" || echo "tcc hata $svc $c"; done; done
+          sudo sqlite3 "$DB" "select service,client,auth_value from access where client like '%screensharing%' or client like '%RemoteDesktop%';"
           t sudo $K -restart -agent -console >/dev/null
           t sudo $K -activate >/dev/null
+          sudo launchctl kickstart -k system/com.apple.screensharing 2>/dev/null || true
           sleep 5; nc -z localhost 5900 && echo "VNC 5900 acik" || echo "VNC kapali"
           curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-amd64.tgz | tar xz -C /tmp && ls -la /tmp/cloudflared
           nohup /tmp/cloudflared tunnel --no-autoupdate --url tcp://localhost:5900 > /tmp/cf.log 2>&1 &
