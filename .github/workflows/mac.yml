@@ -50,48 +50,10 @@ jobs:
           printf "%s" "$ENCPUB" > /tmp/p.pem
           echo "ADRES_SIFRELI:"; printf '%s' "$U" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
           open -a "$(xcode-select -p | sed 's|/Contents/Developer$||')" ~/kittyjelly/ios/App/App.xcodeproj
-      - name: AnyDesk
-        env:
-          PW: ${{ secrets.VNC_PW }}
-          ENCPUB: ${{ secrets.ENC_PUB }}
-        run: |
-          curl -fsSL -o /tmp/ad.dmg https://download.anydesk.com/anydesk.dmg
-          hdiutil attach -nobrowse -quiet /tmp/ad.dmg -mountpoint /tmp/adm && sudo cp -R /tmp/adm/AnyDesk.app /Applications/ && hdiutil detach -quiet /tmp/adm
-          DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          req=$(codesign -d -r- /Applications/AnyDesk.app 2>&1 | sed -n 's/^designated => //p'); echo "anydesk req: $req"
-          echo "$req" | csreq -r- -b /tmp/ad.bin && hex=$(xxd -p /tmp/ad.bin | tr -d '\n')
-          for svc in kTCCServiceScreenCapture kTCCServicePostEvent kTCCServiceAccessibility kTCCServiceListenEvent; do
-            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags,last_modified) VALUES('$svc','com.philandro.anydesk',0,2,4,1,X'$hex',0,1700000000);" || echo "tcc hata $svc"
-          done
-          open -a /Applications/AnyDesk.app; sleep 20
-          A=/Applications/AnyDesk.app/Contents/MacOS/AnyDesk
-          echo "$PW" | sudo $A --set-password 2>&1 | tail -2 || true
-          for i in $(seq 1 20); do ID=$($A --get-id 2>/dev/null | tr -dc 0-9); [ -n "$ID" ] && break; sleep 3; done
-          $A --get-status 2>&1 | tail -1
-          cat > /tmp/kabul.sh <<'SH'
-          while true; do
-            osascript -e 'tell application "System Events" to tell process "AnyDesk"
-              set out to ""
-              repeat with w in windows
-                set out to out & "[" & (name of w as text) & "] "
-                repeat with b in (buttons of w)
-                  set out to out & (name of b as text) & "|"
-                  if (name of b as text) is in {"Accept", "Kabul et", "Allow", "Accept & Allow"} then click b
-                end repeat
-              end repeat
-              return out
-            end tell' > /tmp/kabul.son 2>&1
-            sleep 2
-          done
-          SH
-          nohup bash /tmp/kabul.sh >/dev/null 2>&1 &
-          sleep 3; tail -3 /tmp/kabul.log || true
-          printf "%s" "$ENCPUB" > /tmp/p.pem
-          echo "ANYDESK_SIFRELI:"; printf '%s' "$ID" | openssl pkeyutl -encrypt -pubin -inkey /tmp/p.pem | base64 | tr -d '\n'; echo
       - name: Bekle
         run: |
           for i in $(seq 1 120); do
             sleep 30
-            echo "=== $(date +%T)"; cat /tmp/kabul.son 2>/dev/null
-            log show --last 35s --style compact --predicate 'process == "screensharingd" OR process == "ScreensharingAgent" OR (process == "tccd" AND eventMessage CONTAINS[c] "screen")' 2>/dev/null | grep -v -e "^Timestamp" -e CoreAnalytics -e "cursor" | cut -c1-230 | tail -40
+            echo "=== $(date +%T)"; true
+            log show --last 35s --style compact --predicate '(process == "screensharingd" OR process == "ScreensharingAgent" OR (process == "tccd" AND eventMessage CONTAINS[c] "screensharing"))' 2>/dev/null | grep -v -e "^Timestamp" -e CoreAnalytics -e cursor -e HIDAnalytics -e launchservices -e xpc: | cut -c12-240 | tail -60
           done
